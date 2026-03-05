@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <meta name="theme-color" content="#ffffff" />
+  <title>Facturación · Musicala</title>
+  <meta name="description" content="Mini app de conciliación + facturación (FEVM) sin fórmulas en Sheets." />
+  <link rel="stylesheet" href="./billing_v2.css" />
+</head>
+<body>
+  <a class="skip" href="#main">Saltar al contenido</a>
+
+  <header class="topbar" role="banner">
+    <div class="brand">
+      <div class="dot"></div>
+      <div class="brand-txt">
+        <strong>Facturación</strong>
+        <span class="muted">Musicala · Mini App</span>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button id="btnRefresh" class="btn" type="button" title="Actualizar">Actualizar</button>
+      <button id="btnMatches" class="btn" type="button" title="Coincidencias" style="display:none;">Coincidencias</button>
+      <button id="btnClient" class="btn" type="button" title="Datos clientes">Datos clientes</button>
+      <button id="btnSettings" class="btn" type="button" title="Ajustes">Ajustes</button>
+    </div>
+  </header>
+
+  <nav class="tabs" aria-label="Secciones">
+    <button class="tab is-active" data-tab="pendientes" type="button">Pendientes</button>
+    <button class="tab" data-tab="facturadas" type="button">Facturadas</button>
+    <button class="tab" data-tab="nover" type="button">No verificadas</button>
+    <button class="tab" data-tab="ingresos" type="button">Ingresos no identificados</button>
+    <button class="tab" data-tab="buscar" type="button">Buscar</button>
+  </nav>
+
+  <main id="main" class="shell">
+    <section class="kpis" aria-label="Resumen">
+      <div class="kpi">
+        <div class="kpi-label">Pendientes</div>
+        <div class="kpi-value" id="kpiPend">0</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Facturadas</div>
+        <div class="kpi-value" id="kpiFact">0</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">No verificadas</div>
+        <div class="kpi-value" id="kpiNoVer">0</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Ingresos no id.</div>
+        <div class="kpi-value" id="kpiIng">0</div>
+      </div>
+      <div class="kpi kpi-soft">
+        <div class="kpi-label">Seleccionadas</div>
+        <div class="kpi-value" id="kpiSel">0</div>
+      </div>
+    </section>
+
+    <section id="tab-pendientes" class="panel">
+      <div class="panel-head">
+        <div>
+          <h2>Pendientes por facturar</h2>
+          <p class="muted small">Verificadas (en Flujo con categoría <b>Clases B2C</b>) y sin FEVM.</p>
+        </div>
+
+        <div class="row gap wrap">
+          <label class="field">
+            <span>Número FEVM</span>
+            <input id="inFEVM" class="input" placeholder="FEVM-0000" autocomplete="off" />
+          </label>
+
+          <button id="btnMark" class="btn btn-primary" type="button">Marcar como facturado</button>
+
+          <button id="btnSelectAll" class="btn" type="button">Seleccionar todo</button>
+          <button id="btnClearSel" class="btn" type="button">Limpiar</button>
+        </div>
+      </div>
+
+      <div class="filters">
+        <input id="qPend" class="input" placeholder="Filtrar pendientes por inscripción / matchkey / medio / documento..." />
+        <select id="fMedio" class="input">
+          <option value="">Todos los medios</option>
+        </select>
+      </div>
+
+      <div class="table-wrap">
+        <table class="table" id="tblPend">
+          <thead>
+            <tr>
+              <th style="width:44px; text-align:center;">Sel</th>
+              <th>Fecha</th>
+              <th>Inscripción</th>
+              <th>Total</th>
+              <th>Medio</th>
+              <th>Documento</th>
+              <th>MatchKey</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <div class="empty" id="emptyPend" hidden>Sin pendientes 🎉</div>
+      </div>
+
+      <div class="hint">Tip: haz click en una fila para ver el detalle antes de facturar.</div>
+    </section>
+
+    <section id="tab-facturadas" class="panel" hidden>
+      <div class="panel-head">
+        <div>
+          <h2>Facturadas</h2>
+          <p class="muted small">Ventas con FEVM en RIP.</p>
+        </div>
+        <div class="filters">
+          <input id="qFact" class="input" placeholder="Filtrar por FEVM / inscripción / matchkey / documento..." />
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="table" id="tblFact">
+          <thead>
+            <tr>
+              <th>Fecha</th>
+              <th>Inscripción</th>
+              <th>Total</th>
+              <th>Medio</th>
+              <th>Documento</th>
+              <th>MatchKey</th>
+              <th>FEVM</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <div class="empty" id="emptyFact" hidden>Sin facturadas 🤷</div>
+      </div>
+    </section>
+
+    <section id="tab-nover" class="panel" hidden>
+      <div class="panel-head">
+        <div>
+          <h2>No verificadas</h2>
+          <p class="muted small">Ventas RIP cuyo MatchKey NO existe en Flujo como <b>Clases B2C</b>.</p>
+        </div>
+        <div class="filters">
+          <input id="qNoVer" class="input" placeholder="Filtrar por inscripción / matchkey / medio / documento..." />
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="table" id="tblNoVer">
+          <thead>
+            <tr>
+              <th>Fecha</th>
+              <th>Inscripción</th>
+              <th>Total</th>
+              <th>Medio</th>
+              <th>Documento</th>
+              <th>MatchKey</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <div class="empty" id="emptyNoVer" hidden>Todo verificado ✨</div>
+      </div>
+    </section>
+
+    <section id="tab-ingresos" class="panel" hidden>
+      <div class="panel-head">
+        <div>
+          <h2>Ingresos no identificados</h2>
+          <p class="muted small">En Flujo hay transacciones <b>Clases B2C</b> sin venta RIP asociada.</p>
+        </div>
+        <div class="filters">
+          <input id="qIng" class="input" placeholder="Filtrar por matchkey / medio / fecha..." />
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="table" id="tblIng">
+          <thead>
+            <tr>
+              <th>Fecha</th>
+              <th>Total</th>
+              <th>Medio</th>
+              <th>Factura</th>
+              <th>MatchKey</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <div class="empty" id="emptyIng" hidden>No hay ingresos sueltos 👌</div>
+      </div>
+    </section>
+
+    <section id="tab-buscar" class="panel" hidden>
+      <div class="panel-head">
+        <div>
+          <h2>Buscar factura</h2>
+          <p class="muted small">Busca por FEVM, MatchKey o texto.</p>
+        </div>
+
+        <div class="row gap wrap">
+          <label class="field grow">
+            <span>Buscar</span>
+            <input id="qSearch" class="input" placeholder="FEVM o MatchKey o documento..." autocomplete="off" />
+          </label>
+
+          <label class="field">
+            <span>Tipo</span>
+            <select id="searchType" class="input">
+              <option value="text">Texto</option>
+              <option value="factura">Factura (FEVM)</option>
+              <option value="matchkey">MatchKey</option>
+            </select>
+          </label>
+
+          <button id="btnSearch" class="btn btn-primary" type="button">Buscar</button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="table" id="tblSearch">
+          <thead>
+            <tr>
+              <th>Fecha</th>
+              <th>Inscripción</th>
+              <th>Total</th>
+              <th>Medio</th>
+              <th>Documento</th>
+              <th>MatchKey</th>
+              <th>FEVM</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <div class="empty" id="emptySearch" hidden>Sin resultados.</div>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="dlg" class="dlg">
+    <form method="dialog" class="dlg-card">
+      <div class="dlg-head">
+        <div>
+          <h3>Ajustes</h3>
+          <p class="muted small">Se guarda local.</p>
+        </div>
+        <button class="btn" value="cancel" type="submit">Cerrar</button>
+      </div>
+
+      <div class="grid2">
+        <label class="field">
+          <span>WebApp URL (Facturación)</span>
+          <input id="cfgUrl" class="input" placeholder="https://script.google.com/macros/s/.../exec" />
+          <span class="help">Debe terminar en <code>/exec</code>.</span>
+        </label>
+
+        <label class="field">
+          <span>Token</span>
+          <input id="cfgToken" class="input" placeholder="AUTH_TOKEN" />
+          <span class="help">Mismo token que usas en Flujo de Caja.</span>
+        </label>
+      </div>
+
+      <div class="dlg-actions">
+        <button id="btnSaveCfg" class="btn btn-primary" value="ok" type="submit">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dlgDetail" class="dlg">
+    <form method="dialog" class="dlg-card dlg-detail">
+      <div class="dlg-head">
+        <div>
+          <h3>Detalle de venta</h3>
+          <p class="muted small" id="detailSub">—</p>
+        </div>
+        <div class="row gap wrap">
+          <button id="btnCopyDetail" class="btn" type="button">Copiar resumen</button>
+          <button class="btn" value="cancel" type="submit">Cerrar</button>
+        </div>
+      </div>
+
+      <div class="detail-grid">
+        <div class="detail-card"><div class="detail-label">Inscripción</div><div class="detail-value" id="dIns">—</div></div>
+        <div class="detail-card"><div class="detail-label">Documento</div><div class="detail-value" id="dDoc">—</div></div>
+        <div class="detail-card"><div class="detail-label">Total</div><div class="detail-value" id="dTot">—</div></div>
+        <div class="detail-card"><div class="detail-label">Medio</div><div class="detail-value" id="dMed">—</div></div>
+        <div class="detail-card"><div class="detail-label">Recargo</div><div class="detail-value" id="dRec">—</div></div>
+        <div class="detail-card"><div class="detail-label">Descuentos</div><div class="detail-value" id="dDes">—</div></div>
+      </div>
+
+      <div class="detail-block">
+        <div class="detail-label">Servicios / Paquete tomado</div>
+        <div class="detail-table-wrap">
+          <table class="table" id="tblServicios">
+            <thead><tr><th>Usuario</th><th>Servicio</th><th>Precio</th></tr></thead>
+            <tbody></tbody>
+          </table>
+          <div class="empty" id="emptyServicios" hidden>Sin detalle de servicios.</div>
+        </div>
+      </div>
+
+      <div class="detail-block detail-actions">
+        <div class="row gap wrap">
+          <label class="field grow">
+            <span>Factura (FEVM)</span>
+            <input id="detailFEVM" class="input" placeholder="FEVM-0000" autocomplete="off" />
+            <span class="help">Se guarda esta factura para este MatchKey.</span>
+          </label>
+          <button id="btnSaveFEVM" class="btn btn-primary" type="button">Guardar factura</button>
+          <button id="btnClientFromDetail" class="btn" type="button">Datos cliente</button>
+        </div>
+      </div>
+
+      <div class="detail-foot">
+        <div class="muted small">MatchKey:</div>
+        <code id="dMK">—</code>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dlgCliente" class="dlg">
+    <form method="dialog" class="dlg-card">
+      <div class="dlg-head">
+        <div>
+          <h3>Datos de cliente</h3>
+          <p class="muted small">Busca en TSV público (doc en C; fallback en BA; nombre en AZ).</p>
+        </div>
+        <button class="btn" value="cancel" type="submit">Cerrar</button>
+      </div>
+
+      <div class="row gap wrap" style="margin-top:10px">
+        <label class="field grow">
+          <span>Documento</span>
+          <input id="cDocInput" class="input" placeholder="Cédula / NIT" autocomplete="off" />
+          <span class="help" id="cStatus">—</span>
+        </label>
+
+        <button id="btnFindClient" class="btn btn-primary" type="button">Buscar</button>
+        <button id="btnCopyClient" class="btn" type="button">Copiar</button>
+      </div>
+
+      <div class="detail-grid" style="margin-top:12px">
+        <div class="detail-card"><div class="detail-label">Documento</div><div class="detail-value" id="cDoc">—</div></div>
+        <div class="detail-card"><div class="detail-label">Nombre</div><div class="detail-value" id="cName">—</div></div>
+        <div class="detail-card"><div class="detail-label">Dirección</div><div class="detail-value" id="cDir">—</div></div>
+        <div class="detail-card"><div class="detail-label">Correo</div><div class="detail-value" id="cMail">—</div></div>
+        <div class="detail-card"><div class="detail-label">Teléfono</div><div class="detail-value" id="cTel1">—</div></div>
+        <div class="detail-card"><div class="detail-label">Teléfono 2</div><div class="detail-value" id="cTel2">—</div></div>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dlgMatches" class="dlg">
+    <form method="dialog" class="dlg-card">
+      <div class="dlg-head">
+        <div>
+          <h3>Coincidencias sugeridas</h3>
+          <p class="muted small" id="matchesSub">—</p>
+        </div>
+        <button class="btn" value="cancel" type="submit">Cerrar</button>
+      </div>
+
+      <div class="row gap wrap" style="margin-top:10px">
+        <label class="field grow">
+          <span>Opciones rápidas</span>
+          <select id="mPreset" class="input"></select>
+          <span class="help">No toca pensar. Solo escoger.</span>
+        </label>
+
+        <label class="field grow">
+          <span>Filtrar (texto)</span>
+          <input id="mQuery" class="input" placeholder="inscripción, doc, medio, matchkey..." />
+          <span class="help">Filtra resultados, no recalcula.</span>
+        </label>
+
+        <button id="btnRunMatches" class="btn btn-primary" type="button">Recalcular</button>
+      </div>
+
+      <div class="table-wrap" style="margin-top:12px">
+        <table class="table" id="tblMatches">
+          <thead><tr><th style="width:72px;">Score</th><th>RIP (no verificadas)</th><th>Flujo (no identificadas)</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <div class="empty" id="emptyMatches" hidden>Sin matches con el preset actual.</div>
+      </div>
+
+      <p class="muted small" style="margin:10px 0 0">Tip: clic en una coincidencia abre el detalle RIP.</p>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="./billing_v2.js"></script>
+</body>
+</html>
